@@ -1,0 +1,39 @@
+{
+  "id": "MAP_ABANDONED_SHIP_DAMAGED_FLOOR_CORRIDORS",
+  "name": "AbandonedShip_DamagedFloorCorridors",
+  "layout": "LAYOUT_ABANDONED_SHIP_DAMAGED_FLOOR_CORRIDORS",
+  "music": "MUS_ABANDONED_SHIP",
+  "region_map_section": "MAPSEC_ABANDONED_SHIP",
+  "requires_flash": false,
+  "weather": "WEATHER_SHADE",
+  "map_type": "MAP_TYPE_UNDERGROUND",
+  "allow_cycling": true,
+  "allow_escaping": true,
+  "allow_running": true,
+  "show_map_name": true,
+  "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
+  "connections": null,
+  "object_events": [],
+  "warp_events": [
+    {
+      "x": 10,
+      "y": 2,
+      "elevation": 0,
+      "dest_map": "MAP_ABANDONED_SHIP_HIDDEN_FLOOR_CORRIDORS",
+      "dest_warp_id": "6"
+    }
+  ],
+  "coord_events": [
+    {
+      "type": "trigger",
+      "x": 9,
+      "y": 3,
+      "elevation": 0,
+      "var": "VAR_TEMP_0",
+      "var_value": "0",
+      "script": "AbandonedShip_DamagedFloorCorridors_EventScript_CollapseWarning"
+    }
+  ],
+  "bg_events": [],
+  "region": "REGION_HOENN"
+}

@@ -1,0 +1,87 @@
+#include "global.h"
+#include "braille_puzzles.h"
+#include "event_scripts.h"
+#include "field_effect.h"
+#include "field_player_avatar.h"
+#include "fldeff.h"
+#include "item_use.h"
+#include "overworld.h"
+#include "party_menu.h"
+#include "script.h"
+#include "sound.h"
+#include "sprite.h"
+#include "constants/field_effects.h"
+#include "constants/songs.h"
+
+// static functions
+static void FieldCallback_Dig(void);
+static void StartDigFieldEffect(void);
+static void FieldMove_DigSoil(void);
+
+// text
+bool32 SetUpFieldMove_Dig(void)
+{
+    if (CanUseDigOrEscapeRopeOnCurMap() == TRUE)
+    {
+        gFieldCallback2 = FieldCallback_PrepareFadeInFromMenu;
+        gPostMenuFieldCallback = FieldCallback_Dig;
+        return TRUE;
+    }
+    else
+    {
+        return FALSE;
+    }
+}
+
+static void FieldCallback_Dig(void)
+{
+    Overworld_ResetStateAfterDigEscRope();
+    gFieldEffectArguments[0] = GetCursorSelectionMonId();
+    ScriptContext_SetupScript(EventScript_UseDig);
+}
+
+bool8 FldEff_UseDig(void)
+{
+    u8 taskId = CreateFieldMoveTask();
+
+    gTasks[taskId].data[8] = (u32)StartDigFieldEffect >> 16;
+    gTasks[taskId].data[9] = (u32)StartDigFieldEffect;
+    if (!ShouldDoBrailleDigEffect())
+        SetPlayerAvatarTransitionFlags(PLAYER_AVATAR_FLAG_ON_FOOT);
+    return FALSE;
+}
+
+static void StartDigFieldEffect(void)
+{
+    u8 taskId;
+
+    FieldEffectActiveListRemove(FLDEFF_USE_DIG);
+    if (ShouldDoBrailleDigEffect())
+    {
+        // EventScript_DigSealedChamber handles DoBrailleDigEffect call
+        ScriptContext_Enable();
+    }
+    else
+    {
+        taskId = CreateTask(Task_UseDigEscapeRopeOnField, 8);
+        gTasks[taskId].data[0] = 0;
+    }
+}
+
+// Tilling the secret base berry field: the same pose + mon banner as a field
+// move, but it stops there instead of warping away like FLDEFF_USE_DIG does.
+bool8 FldEff_UseDigSoil(void)
+{
+    u8 taskId = CreateFieldMoveTask();
+
+    gTasks[taskId].data[8] = (u32)FieldMove_DigSoil >> 16;
+    gTasks[taskId].data[9] = (u32)FieldMove_DigSoil;
+    return FALSE;
+}
+
+static void FieldMove_DigSoil(void)
+{
+    PlaySE(SE_M_ROCK_THROW);
+    FieldEffectActiveListRemove(FLDEFF_USE_DIG_SOIL);
+    ScriptContext_Enable();
+}

@@ -1,0 +1,88 @@
+SealedChamber_InnerRoom_MapScripts::
+	.byte 0
+
+@ The back wall is the seal: it always says the same thing, and only opens
+@ the regi doors once all seven braille stones in this room have been read.
+SealedChamber_InnerRoom_EventScript_BrailleBackWall::
+	lockall
+	braillemsgbox SealedChamber_InnerRoom_Braille_KnowledgeIsPower
+	goto_if_set FLAG_REGI_DOORS_OPENED, SealedChamber_InnerRoom_EventScript_NoEffect
+	goto_if_unset FLAG_READ_STONE_GROVE, SealedChamber_InnerRoom_EventScript_NoEffect
+	goto_if_unset FLAG_READ_STONE_MACHINE, SealedChamber_InnerRoom_EventScript_NoEffect
+	goto_if_unset FLAG_READ_STONE_FALLS, SealedChamber_InnerRoom_EventScript_NoEffect
+	goto_if_unset FLAG_READ_STONE_DESERT, SealedChamber_InnerRoom_EventScript_NoEffect
+	goto_if_unset FLAG_READ_STONE_RUSTURF, SealedChamber_InnerRoom_EventScript_NoEffect
+	goto_if_unset FLAG_READ_STONE_SHIP, SealedChamber_InnerRoom_EventScript_NoEffect
+	goto_if_unset FLAG_READ_STONE_TOMBS, SealedChamber_InnerRoom_EventScript_NoEffect
+	fadeoutbgm 0
+	playse SE_TRUCK_MOVE
+	special DoSealedChamberShakingEffect_Long
+	delay 40
+	special DoSealedChamberShakingEffect_Short
+	playse SE_DOOR
+	delay 40
+	special DoSealedChamberShakingEffect_Short
+	playse SE_DOOR
+	delay 40
+	special DoSealedChamberShakingEffect_Short
+	playse SE_DOOR
+	delay 40
+	msgbox gText_DoorOpenedFarAway, MSGBOX_DEFAULT
+	closemessage
+	fadeinbgm 0
+	setflag FLAG_REGI_DOORS_OPENED
+	releaseall
+	end
+
+SealedChamber_InnerRoom_EventScript_NoEffect::
+	releaseall
+	end
+
+SealedChamber_InnerRoom_EventScript_BrailleStoneGrove::
+	lockall
+	braillemsgbox SealedChamber_InnerRoom_Braille_AncientSleeperInTheGrove
+	setflag FLAG_READ_STONE_GROVE
+	releaseall
+	end
+
+SealedChamber_InnerRoom_EventScript_BrailleStoneMachine::
+	lockall
+	braillemsgbox SealedChamber_InnerRoom_Braille_OldMachineStirsUnderNewPower
+	setflag FLAG_READ_STONE_MACHINE
+	releaseall
+	end
+
+SealedChamber_InnerRoom_EventScript_BrailleStoneFalls::
+	lockall
+	braillemsgbox SealedChamber_InnerRoom_Braille_AboveTheFallsARoar
+	setflag FLAG_READ_STONE_FALLS
+	releaseall
+	end
+
+SealedChamber_InnerRoom_EventScript_BrailleStoneDesert::
+	lockall
+	braillemsgbox SealedChamber_InnerRoom_Braille_ATuskBuriedBeneathTheDesert
+	setflag FLAG_READ_STONE_DESERT
+	releaseall
+	end
+
+SealedChamber_InnerRoom_EventScript_BrailleStoneRusturf::
+	lockall
+	braillemsgbox SealedChamber_InnerRoom_Braille_BeyondTheSealedRockRusturfScreams
+	setflag FLAG_READ_STONE_RUSTURF
+	releaseall
+	end
+
+SealedChamber_InnerRoom_EventScript_BrailleStoneShip::
+	lockall
+	braillemsgbox SealedChamber_InnerRoom_Braille_SunkenShipKeepsOneMore
+	setflag FLAG_READ_STONE_SHIP
+	releaseall
+	end
+
+SealedChamber_InnerRoom_EventScript_BrailleStoneTombs::
+	lockall
+	braillemsgbox SealedChamber_InnerRoom_Braille_ThreeOldTombs
+	setflag FLAG_READ_STONE_TOMBS
+	releaseall
+	end

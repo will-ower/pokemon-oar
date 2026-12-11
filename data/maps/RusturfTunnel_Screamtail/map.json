@@ -1,0 +1,44 @@
+{
+  "id": "MAP_RUSTURF_TUNNEL_SCREAMTAIL",
+  "name": "RusturfTunnel_Screamtail",
+  "layout": "LAYOUT_RUSTURF_TUNNEL_SCREAMTAIL",
+  "music": "MUS_PETALBURG_WOODS",
+  "region_map_section": "MAPSEC_RUSTURF_TUNNEL",
+  "requires_flash": false,
+  "weather": "WEATHER_FOG_HORIZONTAL",
+  "map_type": "MAP_TYPE_UNDERGROUND",
+  "allow_cycling": true,
+  "allow_escaping": true,
+  "allow_running": true,
+  "show_map_name": true,
+  "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
+  "connections": null,
+  "object_events": [
+    {
+      "local_id": "LOCALID_RUSTURF_TUNNEL_SCREAMTAIL_SCREAM_TAIL",
+      "graphics_id": "OBJ_EVENT_GFX_SPECIES(SCREAM_TAIL)",
+      "x": 9,
+      "y": 7,
+      "elevation": 3,
+      "movement_type": "MOVEMENT_TYPE_NONE",
+      "movement_range_x": 0,
+      "movement_range_y": 0,
+      "trainer_type": "TRAINER_TYPE_NONE",
+      "trainer_sight_or_berry_tree_id": "0",
+      "script": "RusturfTunnel_Screamtail_EventScript_ScreamTail",
+      "flag": "FLAG_DEFEATED_SCREAM_TAIL"
+    }
+  ],
+  "warp_events": [
+    {
+      "x": 9,
+      "y": 18,
+      "elevation": 0,
+      "dest_map": "MAP_RUSTURF_TUNNEL",
+      "dest_warp_id": "3"
+    }
+  ],
+  "coord_events": [],
+  "bg_events": [],
+  "region": "REGION_HOENN"
+}

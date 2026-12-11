@@ -1,0 +1,53 @@
+{
+  "id": "MAP_CROWN_CRAG_PEAK",
+  "name": "CrownCrag_Peak",
+  "layout": "LAYOUT_CROWN_CRAG_PEAK",
+  "music": "MUS_CAVE_OF_ORIGIN",
+  "region_map_section": "MAPSEC_CROWN_CRAG",
+  "requires_flash": false,
+  "weather": "WEATHER_FOG_HORIZONTAL",
+  "map_type": "MAP_TYPE_INDOOR",
+  "allow_cycling": true,
+  "allow_escaping": false,
+  "allow_running": true,
+  "show_map_name": true,
+  "battle_scene": "MAP_BATTLE_SCENE_NORMAL",
+  "connections": null,
+  "object_events": [
+    {
+      "local_id": "LOCALID_CROWN_CRAG_PEAK_ARTICUNO",
+      "graphics_id": "OBJ_EVENT_GFX_SPECIES(ARTICUNO_GALAR)",
+      "x": 17,
+      "y": 2,
+      "elevation": 3,
+      "movement_type": "MOVEMENT_TYPE_WALK_IN_PLACE_DOWN",
+      "movement_range_x": 0,
+      "movement_range_y": 0,
+      "trainer_type": "TRAINER_TYPE_NONE",
+      "trainer_sight_or_berry_tree_id": "0",
+      "script": "CrownCrag_Peak_EventScript_Articuno",
+      "flag": "FLAG_DEFEATED_CROWN_CRAG_ARTICUNO"
+    }
+  ],
+  "warp_events": [
+    {
+      "x": 17,
+      "y": 19,
+      "elevation": 0,
+      "dest_map": "MAP_CROWN_CRAG",
+      "dest_warp_id": "2"
+    }
+  ],
+  "coord_events": [
+    {
+      "type": "trigger",
+      "x": 17,
+      "y": 6,
+      "elevation": 3,
+      "var": "VAR_TEMP_1",
+      "var_value": "0",
+      "script": "CrownCrag_Peak_EventScript_ArticunoEncounter"
+    }
+  ],
+  "bg_events": []
+}
