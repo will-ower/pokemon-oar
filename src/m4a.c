@@ -1611,7 +1611,7 @@ bool32 IsPokemonCryPlaying(struct MusicPlayerInfo *mplayInfo)
 {
     struct MusicPlayerTrack *track = mplayInfo->tracks;
 
-    if (track->chan && track->chan->track == track)
+    if ((track->chan && track->chan->track == track) || (track->flags & MPT_FLG_START))
         return TRUE;
     else
         return FALSE;

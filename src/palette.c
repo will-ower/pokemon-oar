@@ -732,7 +732,7 @@ static u32 UpdateHardwarePaletteFade(void)
         gPaletteFade.y++;
         if (gPaletteFade.y > gPaletteFade.targetY)
         {
-            gPaletteFade.hardwareFadeFinishing++;
+            gPaletteFade.hardwareFadeFinishing = TRUE;
             gPaletteFade.y--;
         }
     }
@@ -741,7 +741,7 @@ static u32 UpdateHardwarePaletteFade(void)
         s32 y = gPaletteFade.y--;
         if (y - 1 < gPaletteFade.targetY)
         {
-            gPaletteFade.hardwareFadeFinishing++;
+            gPaletteFade.hardwareFadeFinishing = TRUE;
             gPaletteFade.y++;
         }
     }
