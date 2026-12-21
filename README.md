@@ -2,56 +2,96 @@ https://www.hackdex.app/hack/pokemon-oar
 
 
 
-# About `pokeemerald-expansion`
+**Pokemon OAR** started out as an idea: what if every Pokémon were replaced with their regional form? Everything spiraled from there.  
 
-![Gif that shows debugging functionality that is unique to pokeemerald-expansion such as rerolling Trainer ID, Cheat Start, PC from Debug Menu, Debug PC Fill, Pokémon Sprite Visualizer, Debug Warp to Map, and Battle Debug Menu](https://github.com/user-attachments/assets/cf9dfbee-4c6b-4bca-8e0a-07f116ef891c) ![Gif that shows overworld functionality that is unique to pokeemerald-expansion such as indoor running, BW2 style map popups, overworld followers, DNA Splicers, Gen 1 style fishing, OW Item descriptions, Quick Run from Battle, Use Last Ball, Wild Double Battles, and Catch from EXP](https://github.com/user-attachments/assets/383af243-0904-4d41-bced-721492fbc48e) ![Gif that shows off a number of modern Pokémon battle mechanics happening in the pokeemerald-expansion engine: 2 vs 1 battles, modern Pokémon, items, moves, abilities, fully customizable opponents and partners, Trainer Slides, and generational gimmicks](https://github.com/user-attachments/assets/50c576bc-415e-4d66-a38f-ad712f3316be)
+###
+  
 
-<!-- If you want to re-record or change these gifs, here are some notes that I used: https://files.catbox.moe/05001g.md -->
+The Pokédex includes all Gen 1–3 Pokémon, their regional forms, any convergent evolutions, later-generation evolutions and forms, and the paradox Pokémon. There are also three Easter egg Pokémon in the game, from other titles and the show.
 
-**`pokeemerald-expansion`** is a GBA ROM hack base that equips developers with a comprehensive toolkit for creating Pokémon ROM hacks. **`pokeemerald-expansion`** is built on top of [pret's `pokeemerald`](https://github.com/pret/pokeemerald) decompilation project. **It is not a playable Pokémon game on its own.**
+###
 
-# [Features](FEATURES.md)
+**DOCUMENTATION:**
 
-**`pokeemerald-expansion`** offers hundreds of features from various [core series Pokémon games](https://bulbapedia.bulbagarden.net/wiki/Core_series), along with popular quality-of-life enhancements designed to streamline development and improve the player experience. A full list of those features can be found in [`FEATURES.md`](FEATURES.md).
+https://will-ower.github.io/pokemon-oar/tracker.html
 
-# [Credits](CREDITS.md)
 
- [![](https://img.shields.io/github/all-contributors/rh-hideout/pokeemerald-expansion/upcoming)](CREDITS.md)
+### Quality of life
+ 
+Built on pokeemerald-expansion, with the QoL you've come to expect from the current Emerald rom hacking scene:
+ 
+* IVs and EVs on the summary screen
+* Stats colored by nature
+* Autorun, and running everywhere
+* Last used Poké Ball reselected
+* "Use another repel" prompt
+* Overworld HMs that don't need to be learned
+* Day/night system (cosmetic only)
+* 1/256 Shiny Odds
+ 
+### Toggles you can flip mid-run
+ 
+* Battle and overworld movement speed
+* Held item drops from wild Pokémon
+* Overworld wild Pokémon
+* Level caps
+* Following Pokémon
+* Faster Nurse Joy
 
-If you use **`pokeemerald-expansion`**, please credit **RHH (Rom Hacking Hideout)**. Optionally, include the version number for clarity.
+|General Options |Gameplay Options |
+|:---:|:---:|
+| ![General options](https://will-ower.github.io/pokemon-oar/images/settings-general.png) | ![Gameplay options](https://will-ower.github.io/pokemon-oar/images/settings-gameplay.png) |
+ 
+### Set your run up before you begin
+ 
+Before you start your adventure, you'll be asked to pick an adventure format:
+ 
+* Updated Gym Leader rosters
+* Terastallization on major fights
+* Infinite or finite TMs
+* Minimal Story mode
+* A built-in Nuzlocke system with all your favorite clauses
+* Divergent Pokémon
 
-```
-Based off RHH's pokeemerald-expansion 1.17.1 https://github.com/rh-hideout/pokeemerald-expansion/
-```
+|Adventure Options |Challenge Options |
+|:---:|:---:|
+| ![Adventure options](https://will-ower.github.io/pokemon-oar/images/settings-adventure.png) | ![Challenge options](https://will-ower.github.io/pokemon-oar/images/settings-challenge.png) |
 
-Please consider [crediting all contributors](CREDITS.md) involved in the project!
 
-# Choosing `pokeemerald` or **`pokeemerald-expansion`**
+### Divergent Pokémon
+ 
+Divergent Pokémon are wild Pokémon with an ability their family can't normally learn. They appear in **1 in 64** encounters and pull at random from a pool of abilities — never one their family could have had at any point, and never a guarantee that the result is useful. You could end up with a divergent Wurmple with Iron Fist.
+ 
+### Notable changes
+ 
+* **Retyped and rebalanced Pokémon** — some Pokémon have had type and stat changes for flavor, and to bring a few back from the brink of uselessness.
+* **Visible hidden items** — every hidden item has the little tuft of grass FireRed and LeafGreen implemented for their berries.
+* **Growing marts** — marts stock an expanding set of battle items as you progress.
+* **Fake RTC** — 24 in-game hours pass in 72 real-life minutes.
+* **TM vending machines** — they check your badge count and let you buy TMs of the appropriate level.
+* **IV pastries** — an old lady will make IV-buffing pastries out of your berries.
+* **One secret base** — accessible from any secret base entrance, and customizable with cheap decorations from Slateport. Let your Pokémon out to wander, change the music, and more.
+* **A handful of new areas** to make room for the expanded Pokédex.
+* **Visiting Gym Leaders** appear after badge 8.
+* **Post-game rematches** — the Gym Leaders want a rematch after the Elite Four, and then the Elite Four do too.
+* **Mr. Fuji's Little Cup** — a secret, self-contained Little Cup format with rental Pokémon and unique prizes, run by Mr. Fuji himself.
 
-- **`pokeemerald-expansion`** supports multiplayer functionality with other games built on **`pokeemerald-expansion`**. It is not compatible with official Pokémon games.
-- If compatibility with official games is important, use [`pokeemerald`](https://github.com/pret/pokeemerald). Otherwise, we recommend using **`pokeemerald-expansion`**.
-- **`pokeemerald-expansion`** incorporates regular updates from `pokeemerald`, including bug fixes and documentation improvements.
+###
 
-# [Getting Started](INSTALL.md)
+**What's coming next (potentially):**
 
-❗❗ **Important**: Do not use GitHub's "Download Zip" option as it will not include commit history. This is necessary if you want to update or merge other feature branches.
+Rival overhaul
 
-If you're new to git and GitHub, [Team Aqua's Asset Repo](https://github.com/Pawkkie/Team-Aquas-Asset-Repo/) has a [guide to forking and cloning the repository](https://github.com/Pawkkie/Team-Aquas-Asset-Repo/wiki/The-Basics-of-GitHub). Then you can follow one of the following guides:
+Magma/Aqua Overhaul
 
-## 📥 [Installing **`pokeemerald-expansion`**](INSTALL.md)
-## 🏗️ [Building **`pokeemerald-expansion`**](INSTALL.md#Building-pokeemerald-expansion)
-## 🚚 [Migrating from **`pokeemerald`**](INSTALL.md#Migrating-from-pokeemerald)
-## 🚀 [Updating **`pokeemerald-expansion`**](INSTALL.md#Updating-pokeemerald-expansion)
 
-# [Documentation](https://rh-hideout.github.io/pokeemerald-expansion/)
+###
 
-For detailed documentation, visit the [pokeemerald-expansion documentation page](https://rh-hideout.github.io/pokeemerald-expansion/).
+**CREDITS**
 
-# [Contributions](CONTRIBUTING.md)
-If you are looking to [report a bug](CONTRIBUTING.md#Bug-Report), [open a pull request](CONTRIBUTING.md#Pull-Requests), or [request a feature](CONTRIBUTING.md#Feature-Request), our [`CONTRIBUTING.md`](CONTRIBUTING.md) has guides for each.
+RHH/Pret Team
 
-# [Community](https://discord.gg/6CzjAG6GZk)
+Multitudes of fantastic ROMhacks that gave inspiration and ideas:
 
-[![](https://dcbadge.limes.pink/api/server/6CzjAG6GZk)](https://discord.gg/6CzjAG6GZk)
+Radical Red, Emerald Rogue, Emerald Seaglass, and so many more
 
-Our community uses the [ROM Hacking Hideout (RHH) Discord server](https://discord.gg/6CzjAG6GZk) to communicate and organize. Most of our discussions take place there, and we welcome anybody to join us!
