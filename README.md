@@ -1,5 +1,31 @@
 https://www.hackdex.app/hack/pokemon-oar
 
+# Pokemon OAR
+ 
+<p align="center">
+  <img src="https://images.hackdex.app/pokemon-oar/1796310060193-0.png" alt="Pokemon OAR" width="720">
+</p>
+ 
+## Gallery
+ 
+<table>
+  <tr>
+    <td><img src="https://images.hackdex.app/pokemon-oar/1796310343601-0.png" alt="Screenshot 2" width="420"></td>
+    <td><img src="https://images.hackdex.app/pokemon-oar/1796310348071-8.png" alt="Screenshot 3" width="420"></td>
+    <td><img src="https://images.hackdex.app/pokemon-oar/1796310908556-0.png" alt="Screenshot 4" width="420"></td>
+  </tr>
+  <tr>
+    <td><img src="https://images.hackdex.app/pokemon-oar/1796310909793-1.png" alt="Screenshot 5" width="420"></td>
+    <td><img src="https://images.hackdex.app/pokemon-oar/1796310910483-2.png" alt="Screenshot 6" width="420"></td>
+    <td><img src="https://images.hackdex.app/pokemon-oar/1796312543019-1.png" alt="Screenshot 7" width="420"></td>
+    
+  </tr>
+  <tr>
+    <td><img src="https://images.hackdex.app/pokemon-oar/1796312543641-2.png" alt="Screenshot 8" width="420"></td>
+    <td><img src="https://images.hackdex.app/pokemon-oar/1796312544305-3.png" alt="Screenshot 9" width="420"></td>
+    <td><img src="https://images.hackdex.app/pokemon-oar/1796322764662-0.png" alt="Screenshot 10" width="420"></td>
+  </tr>
+</table>
 
 
 **Pokemon OAR** started out as an idea: what if every Pokémon were replaced with their regional form? Everything spiraled from there.  
