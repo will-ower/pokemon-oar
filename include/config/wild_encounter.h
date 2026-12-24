@@ -16,6 +16,9 @@
 #define WE_FLAG_NO_CATCHING          0     // If this flag is set, the ability to catch wild Pokémon is disabled.
 #define WE_FLAG_NO_RUNNING           0     // If this flag is set, the ability to escape from wild battles is disabled. Also makes Roar/Whirlwind and Teleport (under Gen8) fail.
 
+// Wild Randomizer
+#define WE_RANDOMIZER_SCALED_BST_RANGE   50     // Scaled mode picks a replacement within this much BST of the original.
+
 // Divergent Wild Encounters
 #define WE_DIVERGENT_CHANCE             64     // 1 in N wild spawns is divergent: it keeps its species but draws an ability
                                             // its species cannot normally have (`sDivergentAbilityPool`, src/pokemon.c).

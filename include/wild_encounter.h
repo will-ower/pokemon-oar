@@ -67,6 +67,15 @@ bool8 TryDoDoubleWildBattle(void);
 u32 CalculateChainFishingShinyRolls(void);
 void CreateWildMon(enum Species species, u8 level);
 
+// Wild Pokémon randomizer.  Each function returns the original species when
+// the randomizer or its category switch is off.  The mapping is deterministic
+// for the save, so 1:1 mode gives the same replacement everywhere and Area mode
+// gives each encounter table its own replacement set.
+enum Species RandomizeWildEncounterSpecies(enum Species species, const struct WildPokemonInfo *wildMonInfo, enum WildPokemonArea area);
+enum Species RandomizeStaticEncounterSpecies(enum Species species, enum Species exclude);
+enum Species RandomizeGiftSpecies(enum Species species);
+enum Species RandomizeStarterSpecies(enum Species species, u8 starterSlot, const enum Species *excluded, u8 excludedCount);
+
 // Rolls a wild mon's Tera type (55% own type, 35% thematic neighbour, 10% the
 // remainder including Stellar).  No-op unless the adventure menu's Tera switch
 // is on.  Called by CreateWildMon and by the overworld-encounter path, which

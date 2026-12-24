@@ -2012,11 +2012,32 @@ void CB2_NewGame(void)
     // wiped save already reads as "on", so only the opt-out writes a flag.
     if (!gPendingInfiniteTMs)
         FlagSet(FLAG_FINITE_TMS);
+    // Wild randomizer.  All its flags are clear on a wiped save, so only the
+    // chosen ON cases write anything.
+    if (gPendingWildRandomizerMode != WILD_RANDOMIZER_OFF)
+    {
+        FlagSet(FLAG_WILD_RANDOMIZER_ENABLED);
+        if (gPendingWildRandomizerMode == WILD_RANDOMIZER_SCALED)
+            FlagSet(FLAG_WILD_RANDOMIZER_SCALED);
+        if (gPendingWildRandomizerArea)
+            FlagSet(FLAG_WILD_RANDOMIZER_AREA);
+        if (gPendingStarterRandomizer)
+            FlagSet(FLAG_RANDOMIZE_STARTERS);
+        if (gPendingStaticGiftRandomizer)
+            FlagSet(FLAG_RANDOMIZE_STATIC_GIFT);
+        if (gPendingLegendaryRandomizer)
+            FlagSet(FLAG_RANDOMIZE_LEGENDARY);
+    }
     gPendingGymRosters    = FALSE;
     gPendingDivergentWild = FALSE;
     gPendingTeraEnabled   = FALSE;
     gPendingInfiniteTMs   = FALSE;
     gPendingMinimalStory  = FALSE;
+    gPendingWildRandomizerMode = WILD_RANDOMIZER_OFF;
+    gPendingWildRandomizerArea = FALSE;
+    gPendingStarterRandomizer  = FALSE;
+    gPendingStaticGiftRandomizer = FALSE;
+    gPendingLegendaryRandomizer  = FALSE;
     ResetInitialPlayerAvatarState();
     PlayTimeCounter_Start();
     ScriptContext_Init();

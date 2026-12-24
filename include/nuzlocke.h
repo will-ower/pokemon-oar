@@ -197,6 +197,11 @@ extern bool8 gPendingDivergentWild;
 extern bool8 gPendingTeraEnabled;
 extern bool8 gPendingInfiniteTMs;
 extern bool8 gPendingMinimalStory;
+extern u8    gPendingWildRandomizerMode;
+extern bool8 gPendingWildRandomizerArea;
+extern bool8 gPendingStarterRandomizer;
+extern bool8 gPendingStaticGiftRandomizer;
+extern bool8 gPendingLegendaryRandomizer;
 
 // ── Game-wide adventure switches ──────────────────────────────────────────────
 // All five are chosen on page 1 of the new-game adventure menu and stored in
@@ -216,9 +221,30 @@ bool32 IsTeraEnabled(void);
 // opt-out recorded by the new-game adventure menu.
 bool32 IsInfiniteTMsEnabled(void);
 
+// ── Wild Pokémon randomizer ───────────────────────────────────────────────────
+enum WildRandomizerMode
+{
+    WILD_RANDOMIZER_OFF,
+    WILD_RANDOMIZER_SCALED,
+    WILD_RANDOMIZER_WILD,
+};
+
+// Current mode chosen on the RANDOMIZER page.  Pre-existing saves have all the
+// flags clear, so they read as OFF and keep their original encounters.
+enum WildRandomizerMode GetWildRandomizerMode(void);
+
+// TRUE when the randomizer is on and each area's encounter table gets its own
+// mapping instead of one global species mapping.
+bool32 IsWildRandomizerAreaMode(void);
+
+// TRUE when the randomizer is on and the named extra category is switched on.
+bool32 IsStarterRandomizationEnabled(void);
+bool32 IsStaticGiftRandomizationEnabled(void);
+bool32 AreLegendaryPokemonIncludedInRandomizer(void);
+
 // ── New-game menu entry point ─────────────────────────────────────────────────
 // Called from main_menu.c after the player confirms their name.  Prints Birch's
-// "What kind of adventure are you having?" and opens the two-page settings menu.
+// "What kind of adventure are you having?" and opens the three-page settings menu.
 void Task_NuzlockePrompt_Start(u8 taskId);
 
 #endif // GUARD_NUZLOCKE_H

@@ -7,6 +7,7 @@
 #include "international_string_util.h"
 #include "main.h"
 #include "menu.h"
+#include "nuzlocke.h"
 #include "palette.h"
 #include "pokedex.h"
 #include "pokemon.h"
@@ -20,6 +21,7 @@
 #include "text_window.h"
 #include "trainer_pokemon_sprites.h"
 #include "trig.h"
+#include "wild_encounter.h"
 #include "window.h"
 #include "constants/songs.h"
 #include "constants/rgb.h"
@@ -349,8 +351,24 @@ static const struct SpriteTemplate sSpriteTemplate_StarterCircle =
 // .text
 u16 GetStarterPokemon(u16 chosenStarterId)
 {
-    if (chosenStarterId > STARTER_MON_COUNT)
+    enum Species excluded[STARTER_MON_COUNT];
+    u8 excludedCount = 0;
+    u16 i;
+
+    if (chosenStarterId >= STARTER_MON_COUNT)
         chosenStarterId = 0;
+    if (!IsStarterRandomizationEnabled())
+        return sStarterMon[chosenStarterId];
+
+    // Recompute earlier slots as exclusions so the three choices stay distinct.
+    for (i = 0; i <= chosenStarterId; i++)
+    {
+        enum Species species = RandomizeStarterSpecies(sStarterMon[i], i, excluded, excludedCount);
+
+        if (i == chosenStarterId)
+            return species;
+        excluded[excludedCount++] = species;
+    }
     return sStarterMon[chosenStarterId];
 }
 

@@ -262,6 +262,9 @@ void CreateScriptedWildMon(enum Species species, u8 level, enum Item item)
 {
     u8 heldItem[2];
 
+    if (IsStaticGiftRandomizationEnabled())
+        species = RandomizeStaticEncounterSpecies(species, SPECIES_NONE);
+
     ZeroEnemyPartyMons();
     u32 personality = GetMonPersonality(species,
         GetSynchronizedGender(STATIC_WILDMON_ORIGIN, species),
@@ -287,6 +290,12 @@ void CreateScriptedDoubleWildMon(enum Species species1, u8 level1, enum Item ite
 {
     u8 heldItem1[2];
     u8 heldItem2[2];
+
+    if (IsStaticGiftRandomizationEnabled())
+    {
+        species1 = RandomizeStaticEncounterSpecies(species1, SPECIES_NONE);
+        species2 = RandomizeStaticEncounterSpecies(species2, species1);
+    }
 
     ZeroEnemyPartyMons();
     u32 personality = GetMonPersonality(species1,
@@ -600,6 +609,14 @@ void ScrCmd_createmon(struct ScriptContext *ctx)
     {
         Script_RequestEffects(SCREFF_V1 | SCREFF_SAVE);
         monTemplate.origin = GIFTMON_ORIGIN;
+
+        if (slot == PARTY_SIZE && !monTemplate.isEgg && IsStaticGiftRandomizationEnabled())
+        {
+            monTemplate.species = RandomizeGiftSpecies(monTemplate.species);
+            // Scripts that transfer the gift to the PC read this var for the
+            // species name, so keep it in step with the randomized mon.
+            VarSet(VAR_TEMP_TRANSFERRED_SPECIES, monTemplate.species);
+        }
 
         // Gift PKMN Clause OFF means the gift occupies the area's encounter
         // slot, so an area that is already spoken for must refuse it rather

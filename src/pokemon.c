@@ -1,6 +1,7 @@
 #include "global.h"
 #include "malloc.h"
 #include "nuzlocke.h"
+#include "wild_encounter.h"
 #include "apprentice.h"
 #include "battle.h"
 #include "battle_ai_util.h"
@@ -1324,6 +1325,9 @@ void CreateEnemyEventMon(void)
     s32 species = gSpecialVar_0x8004;
     s32 level = gSpecialVar_0x8005;
     s32 itemId = gSpecialVar_0x8006;
+
+    if (IsStaticGiftRandomizationEnabled())
+        species = RandomizeStaticEncounterSpecies(species, SPECIES_NONE);
 
     ZeroEnemyPartyMons();
 

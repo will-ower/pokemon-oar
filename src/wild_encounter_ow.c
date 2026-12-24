@@ -357,8 +357,25 @@ void UpdateOverworldWildEncounter(void)
     if (infoOWE.speciesId == SPECIES_NONE
      || (WE_OWE_SPECIAL_ONLY && infoOWE.category >= OWE_CATEGORY_WILD)
      || !IsWildLevelAllowedByRepel(infoOWE.level)
-     || !IsAbilityAllowingEncounter(infoOWE.level)
-     || !CheckCanLoadOWE(infoOWE.speciesId, infoOWE.isFemale, infoOWE.isShiny, x, y))
+     || !IsAbilityAllowingEncounter(infoOWE.level))
+    {
+        SetMinimumOWESpawnTimer();
+        return;
+    }
+
+    // A full spawn table replaces the oldest OWE in this slot. Remove it before
+    // the VRAM check so the sprite sheet it used is free for the new spawn.
+    {
+        u32 oldObjectEventId = GetObjectEventIdByLocalId(infoOWE.localId);
+
+        if (oldObjectEventId < OBJECT_EVENTS_COUNT
+         && IsOverworldWildEncounter(&gObjectEvents[oldObjectEventId], OWE_GENERATED))
+            RemoveObjectEvent(&gObjectEvents[oldObjectEventId]);
+    }
+
+    // No room for the sprite is not an error: skip this spawn and try again
+    // after the normal timer. It is normal when several large OWEs are active.
+    if (!CheckCanLoadOWE(infoOWE.speciesId, infoOWE.isFemale, infoOWE.isShiny, x, y))
     {
         SetMinimumOWESpawnTimer();
         return;
@@ -375,11 +392,7 @@ void UpdateOverworldWildEncounter(void)
         .movementType = OWE_GetMovementTypeFromSpecies(infoOWE.speciesId),
         .trainerType = TRAINER_TYPE_OW_WILD_ENCOUNTER,
     };
-    u32 objectEventId = GetObjectEventIdByLocalId(infoOWE.localId);
-    struct ObjectEvent *owe = &gObjectEvents[objectEventId];
-    if (ShouldDespawnGeneratedForNewOWE(owe))
-        RemoveObjectEvent(owe);
-    objectEventId = SpawnSpecialObjectEvent(&objectEventTemplate);
+    u32 objectEventId = SpawnSpecialObjectEvent(&objectEventTemplate);
 
     assertf(objectEventId < OBJECT_EVENTS_COUNT, "could not spawn generated overworld encounter. too many object events exist")
     {
@@ -387,7 +400,7 @@ void UpdateOverworldWildEncounter(void)
         return;
     }
 
-    owe = &gObjectEvents[objectEventId];
+    struct ObjectEvent *owe = &gObjectEvents[objectEventId];
     owe->disableCoveringGroundEffects = TRUE;
     owe->sOverworldEncounterLevel = infoOWE.noDespawn ? (infoOWE.level | OWE_NO_DESPAWN_FLAG) : infoOWE.level;
     owe->sOverworldEncounterCategory = infoOWE.category;
@@ -573,7 +586,8 @@ static bool32 CreateEnemyPartyOWE(struct InfoOWE *info, s32 x, s32 y)
         }
         else if (WE_OWE_FEEBAS_SPOTS && MetatileBehavior_IsWaterWildEncounter(metatileBehavior) && CheckFeebasAtCoords(x, y))
         {
-            CreateWildMon(gWildFeebas.species, ChooseWildMonLevel(&gWildFeebas, 0, WILD_AREA_FISHING));
+            enum Species species = RandomizeWildEncounterSpecies(gWildFeebas.species, NULL, WILD_AREA_FISHING);
+            CreateWildMon(species, ChooseWildMonLevel(&gWildFeebas, 0, WILD_AREA_FISHING));
             info->category = OWE_CATEGORY_FEEBAS;
             if (WE_OWE_PREVENT_FEEBAS_DESPAWN)
                 info->noDespawn = TRUE;
@@ -954,23 +968,38 @@ static void SetSpeciesInfoForOWE(struct InfoOWE *info, u32 x, u32 y)
     ZeroEnemyPartyMons();
 }
 
+// Only species with their own female overworld art or palette need the female
+// graphics-id bit. Without this, every female of a single-sprite species would
+// load a second copy of the male sheet under a different tag, wasting VRAM.
+static bool32 OWESpeciesHasFemaleGraphics(enum Species speciesId)
+{
+#if P_GENDER_DIFFERENCES
+    return gSpeciesInfo[speciesId].overworldDataFemale.paletteTag == OBJ_EVENT_PAL_TAG_DYNAMIC
+        || gSpeciesInfo[speciesId].overworldShinyPaletteFemale != NULL;
+#else
+    return FALSE;
+#endif
+}
+
+static u16 GetGraphicsIdForOWESpecies(enum Species speciesId, bool32 isFemale, bool32 isShiny)
+{
+    return GetGraphicsIdForMon(speciesId, isShiny,
+                               isFemale && OWESpeciesHasFemaleGraphics(speciesId));
+}
+
 static u32 GetGraphicsIdForOWE(const struct InfoOWE *info)
 {
     assertf(CheckValidOWESpecies(info->speciesId), "invalid generated overworld encounter\nspecies: %d\ncheck if valid wild mon header exists", info->speciesId);
-    return GetGraphicsIdForMon(info->speciesId, info->isShiny, info->isFemale);
+    return GetGraphicsIdForOWESpecies(info->speciesId, info->isFemale, info->isShiny);
 }
 
 static bool32 CheckCanLoadOWE(enum Species speciesId, bool32 isFemale, bool32 isShiny, s32 x, s32 y)
 {
-    assertf(CheckCanLoadOWE_Palette(speciesId, isFemale, isShiny, x, y), "could not load palette for overworld encounter\nspecies: %d\nfemale: %d\nshiny: %d\ncoords: %d %d", speciesId, isFemale, isShiny, x, y)
-    {
+    if (!CheckCanLoadOWE_Palette(speciesId, isFemale, isShiny, x, y))
         return FALSE;
-    }
 
-    assertf(CheckCanLoadOWE_Tiles(speciesId, isFemale, isShiny, x, y), "could not load sprite tiles for overworld encounter\nspecies: %d\nfemale: %d\nshiny: %d\ncoords: %d %d", speciesId, isFemale, isShiny, x, y)
-    {
+    if (!CheckCanLoadOWE_Tiles(speciesId, isFemale, isShiny, x, y))
         return FALSE;
-    }
 
     return TRUE;
 }
@@ -1015,7 +1044,7 @@ static u32 GetNumberOfSpawnAnimTiles(s32 x, s32 y)
 
 static bool32 CheckCanLoadOWE_Tiles(enum Species speciesId, bool32 isFemale, bool32 isShiny, s32 x, s32 y)
 {
-    u32 graphicsId = GetGraphicsIdForMon(speciesId, isShiny, isFemale);
+    u32 graphicsId = GetGraphicsIdForOWESpecies(speciesId, isFemale, isShiny);
     const struct ObjectEventGraphicsInfo *graphicsInfo = GetObjectEventGraphicsInfo(graphicsId);
     u32 tileCount = graphicsInfo->size / TILE_SIZE_4BPP;
     if (OW_GFX_COMPRESS)

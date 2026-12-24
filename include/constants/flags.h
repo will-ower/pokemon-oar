@@ -1310,12 +1310,12 @@
 #define FLAG_HIDE_SOOTOPOLIS_CITY_EXPERT                             0x4E7 // was FLAG_UNUSED_0x4E7; Minimal Story hides the CAVE OF ORIGIN guide once the crisis ends
 #define FLAG_UNUSED_0x4E8                                           0x4E8 // Unused Flag
 #define FLAG_NUZLOCKE_COMPLETION_ASKED                              0x4E9 // Set after Mom asks if player completed their nuzlocke run (post-champion, one-shot)
-#define FLAG_UNUSED_0x4EA                                           0x4EA // Unused Flag
-#define FLAG_UNUSED_0x4EB                                           0x4EB // Unused Flag
-#define FLAG_UNUSED_0x4EC                                           0x4EC // Unused Flag
-#define FLAG_UNUSED_0x4ED                                           0x4ED // Unused Flag
-#define FLAG_UNUSED_0x4EE                                           0x4EE // Unused Flag
-#define FLAG_UNUSED_0x4EF                                           0x4EF // Unused Flag
+#define FLAG_WILD_RANDOMIZER_ENABLED                                0x4EA // Was FLAG_UNUSED_0x4EA; wild randomizer is on
+#define FLAG_WILD_RANDOMIZER_SCALED                                 0x4EB // Was FLAG_UNUSED_0x4EB; randomizer uses similar BST (off = truly random)
+#define FLAG_WILD_RANDOMIZER_AREA                                   0x4EC // Was FLAG_UNUSED_0x4EC; randomize each area table instead of global 1:1
+#define FLAG_RANDOMIZE_STARTERS                                     0x4ED // Was FLAG_UNUSED_0x4ED; randomize the three starter choices
+#define FLAG_RANDOMIZE_STATIC_GIFT                                  0x4EE // Was FLAG_UNUSED_0x4EE; include scripted static and gift Pokémon
+#define FLAG_RANDOMIZE_LEGENDARY                                    0x4EF // Was FLAG_UNUSED_0x4EF; include legendary and mythical Pokémon in the pool
 
 #define FLAG_DEFEATED_RUSTBORO_GYM                                  0x4F0
 #define FLAG_DEFEATED_DEWFORD_GYM                                   0x4F1

@@ -11,6 +11,7 @@
 #include "field_player_avatar.h"
 #include "link.h"
 #include "mass_outbreak.h"
+#include "new_game.h"
 #include "nuzlocke.h"
 #include "metatile_behavior.h"
 #include "overworld.h"
@@ -66,6 +67,267 @@ EWRAM_DATA u8 gChainFishingDexNavStreak = 0;
 #include "data/wild_encounters.h"
 
 const struct WildPokemon gWildFeebas = {20, 25, SPECIES_FEEBAS};
+
+// ── Wild Pokémon randomizer ──────────────────────────────────────────────────
+// Replacements are deterministic functions of the trainer ID and the original
+// species (1:1 mode) or the encounter table (Area mode), so a save does not
+// need to store a species mapping and every lookup gives the same result.
+#define RANDOMIZER_MAX_ATTEMPTS 64
+#define RANDOMIZER_CONTEXT_WILD    0x57494C44u
+#define RANDOMIZER_CONTEXT_STARTER 0x53544152u
+#define RANDOMIZER_CONTEXT_STATIC  0x53544154u
+#define RANDOMIZER_CONTEXT_GIFT    0x47494654u
+
+static u32 RandomizerHash(u32 seed, u32 context, enum Species species, u32 attempt)
+{
+    u32 h = seed ^ (context * 0x9E3779B1u) ^ ((u32)species * 0x85EBCA77u) ^ (attempt * 0xC2B2AE3Du);
+
+    h ^= h >> 16;
+    h *= 0x7FEB352Du;
+    h ^= h >> 15;
+    h *= 0x846CA68Bu;
+    h ^= h >> 16;
+    return h;
+}
+
+static bool32 RandomizerSpeciesInFormChangeTables(enum Species species, const u16 *formTable)
+{
+    u32 i, j;
+
+    for (i = 0; formTable != NULL && formTable[i] != FORM_SPECIES_END; i++)
+    {
+        const struct FormChange *formChanges = GetSpeciesFormChanges(formTable[i]);
+
+        for (j = 0; formChanges != NULL && formChanges[j].method != FORM_CHANGE_TERMINATOR; j++)
+        {
+            if (formChanges[j].targetSpecies == species)
+                return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+static bool32 RandomizerSpeciesInFusionTables(enum Species species, const u16 *formTable)
+{
+    u32 i, j;
+
+    for (i = 0; formTable != NULL && formTable[i] != FORM_SPECIES_END; i++)
+    {
+        const struct Fusion *fusionTable = gFusionTablePointers[formTable[i]];
+
+        for (j = 0; fusionTable != NULL && fusionTable[j].fusionStorageIndex != FUSION_TERMINATOR; j++)
+        {
+            if (fusionTable[j].targetSpecies1 == species
+             || fusionTable[j].targetSpecies2 == species
+             || fusionTable[j].fusingIntoMon == species)
+                return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+static bool32 IsRandomizerSpeciesFormAllowed(enum Species species, const u16 *formTable)
+{
+    const struct SpeciesInfo *speciesInfo = &gSpeciesInfo[species];
+    enum Species baseSpecies = GET_BASE_SPECIES_ID(species);
+
+    switch (species)
+    {
+    case SPECIES_DARMANITAN_ZEN:
+    case SPECIES_DARMANITAN_GALAR_ZEN:
+        return FALSE;
+    case SPECIES_DARMANITAN_GALAR:
+        return TRUE;
+    default:
+        break;
+    }
+
+    if (species != baseSpecies
+     && baseSpecies != SPECIES_ROTOM
+     && baseSpecies != SPECIES_ORICORIO
+     && baseSpecies != SPECIES_TORNADUS
+     && baseSpecies != SPECIES_THUNDURUS
+     && baseSpecies != SPECIES_LANDORUS
+     && baseSpecies != SPECIES_ENAMORUS
+     && (RandomizerSpeciesInFormChangeTables(species, formTable)
+      || RandomizerSpeciesInFusionTables(species, formTable)))
+        return FALSE;
+
+    return !speciesInfo->isMegaEvolution
+        && !speciesInfo->isGigantamax
+        && !speciesInfo->isTotem
+        && !speciesInfo->isUltraBurst
+        && !speciesInfo->cannotBeTraded
+        && !speciesInfo->isTeraForm
+        && !speciesInfo->isPrimalReversion;
+}
+
+static bool32 IsRandomizerSpeciesEligible(enum Species species)
+{
+    const struct SpeciesInfo *speciesInfo;
+
+    if (species == SPECIES_NONE || species >= NUM_SPECIES
+     || species == SPECIES_EGG || !IsSpeciesEnabled(species))
+        return FALSE;
+
+    speciesInfo = &gSpeciesInfo[species];
+    if (!IsRandomizerSpeciesFormAllowed(species, GetSpeciesFormTable(species)))
+        return FALSE;
+
+    if (!AreLegendaryPokemonIncludedInRandomizer()
+     && (speciesInfo->isRestrictedLegendary || speciesInfo->isSubLegendary || speciesInfo->isMythical))
+        return FALSE;
+
+    return TRUE;
+}
+
+static bool32 IsRandomizerSpeciesExcluded(enum Species candidate, enum Species original,
+                                          const enum Species *excluded, u8 excludedCount)
+{
+    u8 i;
+
+    if (candidate == original)
+        return TRUE;
+    for (i = 0; i < excludedCount; i++)
+    {
+        if (candidate == excluded[i])
+            return TRUE;
+    }
+    return FALSE;
+}
+
+static enum Species PickRandomizerSpecies(enum Species original, u32 contextKey,
+                                          const enum Species *excluded, u8 excludedCount)
+{
+    enum WildRandomizerMode mode = GetWildRandomizerMode();
+    u32 seed;
+    u32 originalBst;
+    bool32 scaled;
+    u32 i;
+
+    if (mode == WILD_RANDOMIZER_OFF || original == SPECIES_NONE || original >= NUM_SPECIES
+     || !IsSpeciesEnabled(original))
+        return original;
+    seed = GetTrainerId(gSaveBlock2Ptr->playerTrainerId);
+    originalBst = GetSpeciesBaseStatTotal(original);
+    scaled = (mode == WILD_RANDOMIZER_SCALED);
+    if (!IsWildRandomizerAreaMode())
+        contextKey = 0;
+
+    for (i = 0; i < RANDOMIZER_MAX_ATTEMPTS; i++)
+    {
+        u32 h = RandomizerHash(seed, contextKey, original, i);
+        enum Species candidate = (enum Species)(1 + (h % (NUM_SPECIES - 1)));
+
+        if (!IsRandomizerSpeciesEligible(candidate)
+         || IsRandomizerSpeciesExcluded(candidate, original, excluded, excludedCount))
+            continue;
+        if (scaled)
+        {
+            u32 bst = GetSpeciesBaseStatTotal(candidate);
+            u32 diff = bst > originalBst ? bst - originalBst : originalBst - bst;
+            if (diff > WE_RANDOMIZER_SCALED_BST_RANGE)
+                continue;
+        }
+        return candidate;
+    }
+
+    // Rejection sampling can miss a narrow BST band or an almost-empty pool.
+    // Fall back to a deterministic scan so every lookup still returns an
+    // eligible replacement without consuming gameplay RNG.
+    if (!scaled)
+    {
+        u32 eligibleCount = 0, target;
+
+        for (i = 1; i < NUM_SPECIES; i++)
+        {
+            if (IsRandomizerSpeciesEligible((enum Species)i)
+             && !IsRandomizerSpeciesExcluded((enum Species)i, original, excluded, excludedCount))
+                eligibleCount++;
+        }
+        if (eligibleCount == 0)
+            return original;
+        target = RandomizerHash(seed, contextKey, original, 0xFFFF) % eligibleCount;
+        for (i = 1; i < NUM_SPECIES; i++)
+        {
+            enum Species candidate = (enum Species)i;
+            if (!IsRandomizerSpeciesEligible(candidate)
+             || IsRandomizerSpeciesExcluded(candidate, original, excluded, excludedCount))
+                continue;
+            if (target-- == 0)
+                return candidate;
+        }
+        return original;
+    }
+    else
+    {
+        u32 bestDiff = 0xFFFFFFFF, bestCount = 0, tieHash;
+        enum Species best = original;
+
+        tieHash = RandomizerHash(seed, contextKey, original, 0xFFFF);
+        for (i = 1; i < NUM_SPECIES; i++)
+        {
+            enum Species candidate = (enum Species)i;
+            u32 bst, diff;
+
+            if (!IsRandomizerSpeciesEligible(candidate)
+             || IsRandomizerSpeciesExcluded(candidate, original, excluded, excludedCount))
+                continue;
+            bst = GetSpeciesBaseStatTotal(candidate);
+            diff = bst > originalBst ? bst - originalBst : originalBst - bst;
+            if (diff < bestDiff)
+            {
+                bestDiff = diff;
+                bestCount = 1;
+                best = candidate;
+            }
+            else if (diff == bestDiff)
+            {
+                bestCount++;
+                if (tieHash % bestCount == 0)
+                    best = candidate;
+            }
+        }
+        return best;
+    }
+}
+
+static u32 GetCurrentMapRandomizerContext(u32 tag)
+{
+    return tag ^ ((u32)gSaveBlock1Ptr->location.mapGroup << 8) ^ gSaveBlock1Ptr->location.mapNum;
+}
+
+enum Species RandomizeWildEncounterSpecies(enum Species species, const struct WildPokemonInfo *wildMonInfo, enum WildPokemonArea area)
+{
+    if (GetWildRandomizerMode() == WILD_RANDOMIZER_OFF)
+        return species;
+    return PickRandomizerSpecies(species,
+                                 RANDOMIZER_CONTEXT_WILD ^ (u32)wildMonInfo ^ ((u32)area << 24),
+                                 NULL, 0);
+}
+
+enum Species RandomizeStaticEncounterSpecies(enum Species species, enum Species exclude)
+{
+    if (!IsStaticGiftRandomizationEnabled())
+        return species;
+    return PickRandomizerSpecies(species, GetCurrentMapRandomizerContext(RANDOMIZER_CONTEXT_STATIC),
+                                 exclude == SPECIES_NONE ? NULL : &exclude,
+                                 exclude == SPECIES_NONE ? 0 : 1);
+}
+
+enum Species RandomizeGiftSpecies(enum Species species)
+{
+    if (!IsStaticGiftRandomizationEnabled())
+        return species;
+    return PickRandomizerSpecies(species, GetCurrentMapRandomizerContext(RANDOMIZER_CONTEXT_GIFT), NULL, 0);
+}
+
+enum Species RandomizeStarterSpecies(enum Species species, u8 starterSlot, const enum Species *excluded, u8 excludedCount)
+{
+    if (!IsStarterRandomizationEnabled())
+        return species;
+    return PickRandomizerSpecies(species, RANDOMIZER_CONTEXT_STARTER ^ starterSlot, excluded, excludedCount);
+}
 
 static const u16 sRoute119WaterTileData[] =
 {
@@ -743,7 +1005,7 @@ bool8 TryGenerateWildMon(const struct WildPokemonInfo *wildMonInfo, enum WildPok
     if (gMapHeader.mapLayoutId != LAYOUT_BATTLE_FRONTIER_BATTLE_PIKE_ROOM_WILD_MONS && flags & WILD_CHECK_KEEN_EYE && !IsAbilityAllowingEncounter(level))
         return FALSE;
 
-    CreateWildMon(wildMonInfo->wildPokemon[wildMonIndex].species, level);
+    CreateWildMon(RandomizeWildEncounterSpecies(wildMonInfo->wildPokemon[wildMonIndex].species, wildMonInfo, area), level);
     return TRUE;
 }
 
@@ -753,6 +1015,7 @@ static u16 GenerateFishingWildMon(const struct WildPokemonInfo *wildMonInfo, u8 
     enum Species wildMonSpecies = wildMonInfo->wildPokemon[wildMonIndex].species;
     u8 level = ChooseWildMonLevel(wildMonInfo->wildPokemon, wildMonIndex, WILD_AREA_FISHING);
 
+    wildMonSpecies = RandomizeWildEncounterSpecies(wildMonSpecies, wildMonInfo, WILD_AREA_FISHING);
     UpdateChainFishingStreak();
     CreateWildMon(wildMonSpecies, level);
     return wildMonSpecies;
@@ -1121,7 +1384,7 @@ void FishingWildEncounter(u8 rod)
     {
         u8 level = ChooseWildMonLevel(&gWildFeebas, 0, WILD_AREA_FISHING);
 
-        species = gWildFeebas.species;
+        species = RandomizeWildEncounterSpecies(gWildFeebas.species, NULL, WILD_AREA_FISHING);
         CreateWildMon(species, level);
     }
     else
@@ -1159,22 +1422,22 @@ u16 GetLocalWildMon(bool8 *isWaterMon)
         return SPECIES_NONE;
     // Land Pokémon
     else if (landMonsInfo != NULL && waterMonsInfo == NULL)
-        return landMonsInfo->wildPokemon[ChooseWildMonIndex_Land()].species;
+        return RandomizeWildEncounterSpecies(landMonsInfo->wildPokemon[ChooseWildMonIndex_Land()].species, landMonsInfo, WILD_AREA_LAND);
     // Water Pokémon
     else if (landMonsInfo == NULL && waterMonsInfo != NULL)
     {
         *isWaterMon = TRUE;
-        return waterMonsInfo->wildPokemon[ChooseWildMonIndex_Water()].species;
+        return RandomizeWildEncounterSpecies(waterMonsInfo->wildPokemon[ChooseWildMonIndex_Water()].species, waterMonsInfo, WILD_AREA_WATER);
     }
     // Either land or water Pokémon
     if ((Random() % 100) < 80)
     {
-        return landMonsInfo->wildPokemon[ChooseWildMonIndex_Land()].species;
+        return RandomizeWildEncounterSpecies(landMonsInfo->wildPokemon[ChooseWildMonIndex_Land()].species, landMonsInfo, WILD_AREA_LAND);
     }
     else
     {
         *isWaterMon = TRUE;
-        return waterMonsInfo->wildPokemon[ChooseWildMonIndex_Water()].species;
+        return RandomizeWildEncounterSpecies(waterMonsInfo->wildPokemon[ChooseWildMonIndex_Water()].species, waterMonsInfo, WILD_AREA_WATER);
     }
 }
 
@@ -1190,7 +1453,7 @@ u16 GetLocalWaterMon(void)
         const struct WildPokemonInfo *waterMonsInfo = gWildMonHeaders[headerId].encounterTypes[timeOfDay].waterMonsInfo;
 
         if (waterMonsInfo)
-            return waterMonsInfo->wildPokemon[ChooseWildMonIndex_Water()].species;
+            return RandomizeWildEncounterSpecies(waterMonsInfo->wildPokemon[ChooseWildMonIndex_Water()].species, waterMonsInfo, WILD_AREA_WATER);
     }
     return SPECIES_NONE;
 }

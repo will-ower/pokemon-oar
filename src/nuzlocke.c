@@ -34,6 +34,11 @@ EWRAM_DATA bool8 gPendingDivergentWild    = FALSE;
 EWRAM_DATA bool8 gPendingTeraEnabled      = FALSE;
 EWRAM_DATA bool8 gPendingInfiniteTMs      = FALSE;
 EWRAM_DATA bool8 gPendingMinimalStory     = FALSE;
+EWRAM_DATA u8    gPendingWildRandomizerMode = WILD_RANDOMIZER_OFF;
+EWRAM_DATA bool8 gPendingWildRandomizerArea = FALSE;
+EWRAM_DATA bool8 gPendingStarterRandomizer  = FALSE;
+EWRAM_DATA bool8 gPendingStaticGiftRandomizer = FALSE;
+EWRAM_DATA bool8 gPendingLegendaryRandomizer  = FALSE;
 
 // ── Forward declarations ───────────────────────────────────────────────────────
 static void Task_AdventureAskQuestion(u8 taskId);
@@ -42,7 +47,7 @@ static void Task_AdventureMenu(u8 taskId);
 static void Task_AdventureMenuInput(u8 taskId);
 static void Task_AdventureFinish(u8 taskId);
 static void AdventurePrintTitle(u8 titleId, u8 page);
-static void AdventurePrintList(u8 windowId, u8 page, u8 toggles, u8 clauseBits, u8 cursor);
+static void AdventurePrintList(u8 windowId, u8 page, u8 toggles, u8 clauseBits, u8 randomizer, u8 cursor);
 static void HighlightAdventureRow(u8 row);
 static void NuzlockeClauseMenuTeardown(u8 taskId);
 
@@ -71,6 +76,7 @@ extern void LoadMainMenuWindowFrameTiles(u8 bgId, u16 tileOffset);
 #define tSavedBg0Y  data[12]
 #define tPage       data[13]
 #define tToggles    data[14]
+#define tRandomizer data[15]  // packed ADVENTURE_RANDOMIZER_* bits
 
 // ── Clause menu constants ─────────────────────────────────────────────────────
 #define CLAUSE_COUNT  6   // number of toggleable clauses (CONFIRM is row CLAUSE_COUNT)
@@ -245,6 +251,33 @@ bool32 IsInfiniteTMsEnabled(void)
     // Opt-out flag: a new game and every pre-existing save leave it clear, which
     // is how TMs behaved before the switch existed.
     return !FlagGet(FLAG_FINITE_TMS);
+}
+
+enum WildRandomizerMode GetWildRandomizerMode(void)
+{
+    if (!FlagGet(FLAG_WILD_RANDOMIZER_ENABLED))
+        return WILD_RANDOMIZER_OFF;
+    return FlagGet(FLAG_WILD_RANDOMIZER_SCALED) ? WILD_RANDOMIZER_SCALED : WILD_RANDOMIZER_WILD;
+}
+
+bool32 IsWildRandomizerAreaMode(void)
+{
+    return GetWildRandomizerMode() != WILD_RANDOMIZER_OFF && FlagGet(FLAG_WILD_RANDOMIZER_AREA);
+}
+
+bool32 IsStarterRandomizationEnabled(void)
+{
+    return GetWildRandomizerMode() != WILD_RANDOMIZER_OFF && FlagGet(FLAG_RANDOMIZE_STARTERS);
+}
+
+bool32 IsStaticGiftRandomizationEnabled(void)
+{
+    return GetWildRandomizerMode() != WILD_RANDOMIZER_OFF && FlagGet(FLAG_RANDOMIZE_STATIC_GIFT);
+}
+
+bool32 AreLegendaryPokemonIncludedInRandomizer(void)
+{
+    return GetWildRandomizerMode() != WILD_RANDOMIZER_OFF && FlagGet(FLAG_RANDOMIZE_LEGENDARY);
 }
 
 // ── MAPSEC catch-area tracking ────────────────────────────────────────────────
@@ -582,9 +615,11 @@ void NuzlockeMarkMonDead(u8 partyIndex)
 // Birch opens the game with "What kind of adventure are you having?", and this
 // menu is the answer: the Options-menu layout with two pages of ON/OFF rows.
 //
-//   Page 1 (ADVENTURE)  the game-wide switches, plus two reserved rows so a
-//                       later switch can land without moving anything else.
-//   Page 2 (CHALLENGE)  Nuzlocke on/off and the six clauses.  Clause rows are
+//   Page 1 (ADVENTURE)  the game-wide switches and the link to the next page.
+//   Page 2 (RANDOMIZER) the wild Pokémon randomizer and its extra categories.
+//                       Rows below the mode are greyed and skipped until the
+//                       mode is SCALED or WILD.
+//   Page 3 (CHALLENGE)  Nuzlocke on/off and the six clauses.  Clause rows are
 //                       drawn greyed and skipped by the cursor until NUZLOCKE
 //                       is on, so a non-Nuzlocke run cannot carry a stray
 //                       clause into the save.
@@ -594,6 +629,7 @@ void NuzlockeMarkMonDead(u8 partyIndex)
 
 #define ADVENTURE_PAGE_MAIN      0
 #define ADVENTURE_PAGE_CHALLENGE 1
+#define ADVENTURE_PAGE_RANDOMIZER 2
 
 #define ADVENTURE_TOGGLE_GYM        (1 << 0) // updated gym leader rosters
 #define ADVENTURE_TOGGLE_DIVERGENT  (1 << 1) // wild divergent spawns
@@ -601,6 +637,15 @@ void NuzlockeMarkMonDead(u8 partyIndex)
 #define ADVENTURE_TOGGLE_TERA       (1 << 3) // Terastallization
 #define ADVENTURE_TOGGLE_INFINITE_TMS (1 << 4) // TMs are not consumed on use
 #define ADVENTURE_TOGGLE_MINIMAL    (1 << 5) // minimal story mode
+
+// tRandomizer packing.  The low two bits are the mode, so OFF is zero and every
+// extra option can be cleared in one mask when the randomizer is switched off.
+#define ADVENTURE_RANDOMIZER_MODE_MASK     0x3
+#define ADVENTURE_RANDOMIZER_DEPENDENT_MASK 0xFC
+#define ADVENTURE_RANDOMIZER_AREA          (1 << 2)
+#define ADVENTURE_RANDOMIZER_STARTERS      (1 << 3)
+#define ADVENTURE_RANDOMIZER_STATIC_GIFT   (1 << 4)
+#define ADVENTURE_RANDOMIZER_LEGENDARY     (1 << 5)
 
 // Flat row lists, one per page, so the highlight, the cursor and the drawing
 // all index the same thing.
@@ -621,6 +666,17 @@ enum
     ROW_CLAUSE_FIRST,
     ROW_CONFIRM = ROW_CLAUSE_FIRST + CLAUSE_COUNT,
     CHALLENGE_PAGE_ROWS
+};
+
+enum
+{
+    ROW_WILD_RANDOMIZER = 0,
+    ROW_RANDOM_PKMN,
+    ROW_RANDOM_STARTERS,
+    ROW_RANDOM_STATIC_GIFT,
+    ROW_RANDOM_LEGENDARY,
+    ROW_RANDOM_NEXT_PAGE,
+    RANDOMIZER_PAGE_ROWS
 };
 
 // The Options menu's boxes: 26 tiles wide at column 2, so the frames run from
@@ -663,19 +719,39 @@ static const struct WindowTemplate sAdventureListWindowTemplate = {
 #define ADVENTURE_LABEL_X      8
 #define ADVENTURE_OFF_X      156   // clustered next to ON, leaving the label most of the row
 #define ADVENTURE_ON_X       186   // "ON" right-aligned to 198, as in option_menu.c
+#define RANDOMIZER_OFF_X     108
+#define RANDOMIZER_SCALED_X  132
+#define RANDOMIZER_WILD_X    174
+#define RANDOM_PKMN_11_X     150
+#define RANDOM_PKMN_AREA_X   174
 
 static const u8 sText_AdventureQuestion[] = _("What kind of adventure\nare you having?");
 static const u8 sText_TitleAdventure[]    = _("ADVENTURE");
 static const u8 sText_TitleChallenge[]    = _("CHALLENGE");
+static const u8 sText_TitleRandomizer[]   = _("RANDOMIZER");
 static const u8 sText_RowGymRosters[]     = _("UPDATED GYM ROSTERS");
 static const u8 sText_RowDivergent[]      = _("DIVERGENT PKMN");
 static const u8 sText_RowTera[]           = _("TERASTALLIZATION");
 static const u8 sText_RowInfiniteTMs[]    = _("INFINITE TMs");
 static const u8 sText_RowMinimal[]        = _("MINIMAL STORY");
+static const u8 sText_RowRandomizer[]     = _("RANDOMIZER");
 static const u8 sText_RowNextPage[]       = _("NEXT PAGE");
 static const u8 sText_RowNuzlocke[]       = _("NUZLOCKE");
+static const u8 sText_RowRandomPkmn[]     = _("RANDOM PKMN");
+static const u8 sText_RowStarters[]       = _("STARTERS");
+static const u8 sText_RowStaticGift[]     = _("STATIC/GIFT PKMN");
+static const u8 sText_RowLegendary[]      = _("LEGENDARY/MYTHICAL");
 static const u8 sText_PlainOn[]           = _("ON");
 static const u8 sText_PlainOff[]          = _("OFF");
+static const u8 sText_Plain11[]           = _("1:1");
+static const u8 sText_PlainArea[]         = _("AREA");
+
+// Prefixed strings for the multi-choice rows, using the same colour-byte layout
+// as sText_ClauseOn/Off so DrawNuzlockeMenuChoice can highlight the selection.
+static const u8 sText_ChoiceScaled[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}SCALED");
+static const u8 sText_ChoiceWild[]   = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}WILD");
+static const u8 sText_Choice11[]     = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}1:1");
+static const u8 sText_ChoiceArea[]   = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}AREA");
 
 // Text colours are ordered {background, foreground, shadow}.  Background 0 is
 // black rather than transparent, so a greyed row asks for the window fill (1)
@@ -712,11 +788,65 @@ static void AdventureDrawToggle(u8 windowId, u8 y, const u8 *label, bool8 dim, b
     }
 }
 
+static u8 AdventureRandomizerMode(u8 randomizer)
+{
+    return randomizer & ADVENTURE_RANDOMIZER_MODE_MASK;
+}
+
+static bool8 AdventureRandomizerIsOn(u8 randomizer)
+{
+    return AdventureRandomizerMode(randomizer) != WILD_RANDOMIZER_OFF;
+}
+
+static void AdventureDrawRandomizerRow(u8 windowId, u8 y, u8 randomizer)
+{
+    u8 mode = AdventureRandomizerMode(randomizer);
+
+    AdventureDrawText(windowId, sText_RowRandomizer, ADVENTURE_LABEL_X, y, FALSE);
+    DrawNuzlockeMenuChoice(windowId, sText_ClauseOff,    RANDOMIZER_OFF_X,    y, mode == WILD_RANDOMIZER_OFF);
+    DrawNuzlockeMenuChoice(windowId, sText_ChoiceScaled, RANDOMIZER_SCALED_X, y, mode == WILD_RANDOMIZER_SCALED);
+    DrawNuzlockeMenuChoice(windowId, sText_ChoiceWild,   RANDOMIZER_WILD_X,   y, mode == WILD_RANDOMIZER_WILD);
+}
+
+static void AdventureDrawRandomPkmnRow(u8 windowId, u8 y, u8 randomizer)
+{
+    bool8 dim = !AdventureRandomizerIsOn(randomizer);
+    bool8 area = (randomizer & ADVENTURE_RANDOMIZER_AREA) != 0;
+
+    AdventureDrawText(windowId, sText_RowRandomPkmn, ADVENTURE_LABEL_X, y, dim);
+    if (dim)
+    {
+        AdventureDrawText(windowId, sText_Plain11,   RANDOM_PKMN_11_X,   y, TRUE);
+        AdventureDrawText(windowId, sText_PlainArea, RANDOM_PKMN_AREA_X, y, TRUE);
+    }
+    else
+    {
+        DrawNuzlockeMenuChoice(windowId, sText_Choice11,   RANDOM_PKMN_11_X,   y, !area);
+        DrawNuzlockeMenuChoice(windowId, sText_ChoiceArea, RANDOM_PKMN_AREA_X, y, area);
+    }
+}
+
 static void AdventurePrintTitle(u8 titleId, u8 page)
 {
-    const u8 *text = (page == ADVENTURE_PAGE_MAIN) ? sText_TitleAdventure : sText_TitleChallenge;
-    u16 textWidth = GetStringWidth(FONT_SHORT, text, 0);
-    u8 x = (u8)((sTitleWindowTemplate.width * 8 - textWidth) / 2);
+    const u8 *text;
+    u16 textWidth;
+    u8 x;
+
+    switch (page)
+    {
+    case ADVENTURE_PAGE_CHALLENGE:
+        text = sText_TitleChallenge;
+        break;
+    case ADVENTURE_PAGE_RANDOMIZER:
+        text = sText_TitleRandomizer;
+        break;
+    default:
+        text = sText_TitleAdventure;
+        break;
+    }
+
+    textWidth = GetStringWidth(FONT_SHORT, text, 0);
+    x = (u8)((sTitleWindowTemplate.width * 8 - textWidth) / 2);
 
     FillWindowPixelBuffer(titleId, PIXEL_FILL(1));
     AddTextPrinterParameterized(titleId, FONT_SHORT, text, x, ADVENTURE_TITLE_Y, TEXT_SKIP_DRAW, NULL);
@@ -736,16 +866,18 @@ static bool8 AdventureClauseIsAvailable(u8 clauseIndex, u8 toggles)
     return TRUE;
 }
 
-static void AdventurePrintList(u8 windowId, u8 page, u8 toggles, u8 clauseBits, u8 cursor)
+static void AdventurePrintList(u8 windowId, u8 page, u8 toggles, u8 clauseBits, u8 randomizer, u8 cursor)
 {
     u8 i;
     u8 y = ADVENTURE_FIRST_ROW_Y;
     bool8 nuzlockeOn = (toggles & ADVENTURE_TOGGLE_NUZLOCKE) != 0;
+    bool8 randomizerOn = AdventureRandomizerIsOn(randomizer);
 
     FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
 
-    if (page == ADVENTURE_PAGE_MAIN)
+    switch (page)
     {
+    case ADVENTURE_PAGE_MAIN:
         AdventureDrawToggle(windowId, y, sText_RowGymRosters, FALSE, (toggles & ADVENTURE_TOGGLE_GYM) != 0);
         y += ADVENTURE_ROW_HEIGHT;
         AdventureDrawToggle(windowId, y, sText_RowDivergent, FALSE, (toggles & ADVENTURE_TOGGLE_DIVERGENT) != 0);
@@ -757,9 +889,21 @@ static void AdventurePrintList(u8 windowId, u8 page, u8 toggles, u8 clauseBits, 
         AdventureDrawToggle(windowId, y, sText_RowMinimal, FALSE, (toggles & ADVENTURE_TOGGLE_MINIMAL) != 0);
         y += ADVENTURE_ROW_HEIGHT;
         AdventureDrawText(windowId, sText_RowNextPage, ADVENTURE_LABEL_X, y, FALSE);
-    }
-    else
-    {
+        break;
+    case ADVENTURE_PAGE_RANDOMIZER:
+        AdventureDrawRandomizerRow(windowId, y, randomizer);
+        y += ADVENTURE_ROW_HEIGHT;
+        AdventureDrawRandomPkmnRow(windowId, y, randomizer);
+        y += ADVENTURE_ROW_HEIGHT;
+        AdventureDrawToggle(windowId, y, sText_RowStarters, !randomizerOn, (randomizer & ADVENTURE_RANDOMIZER_STARTERS) != 0);
+        y += ADVENTURE_ROW_HEIGHT;
+        AdventureDrawToggle(windowId, y, sText_RowStaticGift, !randomizerOn, (randomizer & ADVENTURE_RANDOMIZER_STATIC_GIFT) != 0);
+        y += ADVENTURE_ROW_HEIGHT;
+        AdventureDrawToggle(windowId, y, sText_RowLegendary, !randomizerOn, (randomizer & ADVENTURE_RANDOMIZER_LEGENDARY) != 0);
+        y += ADVENTURE_ROW_HEIGHT;
+        AdventureDrawText(windowId, sText_RowNextPage, ADVENTURE_LABEL_X, y, FALSE);
+        break;
+    default:
         AdventureDrawToggle(windowId, y, sText_RowNuzlocke, FALSE, nuzlockeOn);
         y += ADVENTURE_ROW_HEIGHT;
 
@@ -772,6 +916,7 @@ static void AdventurePrintList(u8 windowId, u8 page, u8 toggles, u8 clauseBits, 
         }
 
         AdventureDrawText(windowId, sText_Confirm, ADVENTURE_LABEL_X, y, FALSE);
+        break;
     }
 
     HighlightAdventureRow(cursor);
@@ -792,11 +937,21 @@ static void HighlightAdventureRow(u8 row)
 
 // ── Cursor ────────────────────────────────────────────────────────────────────
 
-static bool8 AdventureRowIsSelectable(u8 page, u8 row, u8 toggles)
+static bool8 AdventureRowIsSelectable(u8 page, u8 row, u8 toggles, u8 randomizer)
 {
     if (page == ADVENTURE_PAGE_MAIN)
         return row == ROW_GYM_ROSTERS || row == ROW_DIVERGENT_WILD || row == ROW_TERA
-            || row == ROW_INFINITE_TMS || row == ROW_MINIMAL_STORY || row == ROW_NEXT_PAGE;
+            || row == ROW_INFINITE_TMS || row == ROW_MINIMAL_STORY
+            || row == ROW_NEXT_PAGE;
+
+    if (page == ADVENTURE_PAGE_RANDOMIZER)
+    {
+        if (row == ROW_WILD_RANDOMIZER || row == ROW_RANDOM_NEXT_PAGE)
+            return TRUE;
+        if (row >= ROW_RANDOM_PKMN && row < ROW_RANDOM_NEXT_PAGE)
+            return AdventureRandomizerIsOn(randomizer);
+        return FALSE;
+    }
 
     if (row == ROW_NUZLOCKE || row == ROW_CONFIRM)
         return TRUE;
@@ -807,9 +962,22 @@ static bool8 AdventureRowIsSelectable(u8 page, u8 row, u8 toggles)
     return FALSE;
 }
 
-static u8 AdventureMoveCursor(u8 page, u8 cursor, s8 step, u8 toggles)
+static u8 AdventurePageRowCount(u8 page)
 {
-    u8 count = (page == ADVENTURE_PAGE_MAIN) ? MAIN_PAGE_ROWS : CHALLENGE_PAGE_ROWS;
+    switch (page)
+    {
+    case ADVENTURE_PAGE_CHALLENGE:
+        return CHALLENGE_PAGE_ROWS;
+    case ADVENTURE_PAGE_RANDOMIZER:
+        return RANDOMIZER_PAGE_ROWS;
+    default:
+        return MAIN_PAGE_ROWS;
+    }
+}
+
+static u8 AdventureMoveCursor(u8 page, u8 cursor, s8 step, u8 toggles, u8 randomizer)
+{
+    u8 count = AdventurePageRowCount(page);
     u8 next = cursor;
     u8 i;
 
@@ -820,7 +988,7 @@ static u8 AdventureMoveCursor(u8 page, u8 cursor, s8 step, u8 toggles)
         else
             next = (next + count - 1) % count;
 
-        if (AdventureRowIsSelectable(page, next, toggles))
+        if (AdventureRowIsSelectable(page, next, toggles, randomizer))
             break;
     }
 
@@ -837,6 +1005,7 @@ void Task_NuzlockePrompt_Start(u8 taskId)
     gTasks[taskId].tCursor     = 0;
     gTasks[taskId].tWindowId   = NUZLOCKE_WINDOWS_SENTINEL; // no windows open yet
     gTasks[taskId].tPage       = ADVENTURE_PAGE_MAIN;
+    gTasks[taskId].tRandomizer  = WILD_RANDOMIZER_OFF;
     // Divergent wild spawns and reusable TMs are on by default (that is how the
     // hack already behaved); the overhauled gym rosters are opt-in.
     gTasks[taskId].tToggles    = ADVENTURE_TOGGLE_DIVERGENT | ADVENTURE_TOGGLE_INFINITE_TMS;
@@ -877,6 +1046,7 @@ static void Task_AdventureMenu(u8 taskId)
     u8 spriteId;
     u8 page    = (u8)gTasks[taskId].tPage;
     u8 toggles = (u8)gTasks[taskId].tToggles;
+    u8 randomizer = (u8)gTasks[taskId].tRandomizer;
     u8 cursor  = (u8)gTasks[taskId].tCursor;
 
     // Save the BG0 Y-scroll value that the Birch speech scene may have set
@@ -940,7 +1110,7 @@ static void Task_AdventureMenu(u8 taskId)
     AdventurePrintTitle(titleId, page);
 
     PutWindowTilemap(listId);
-    AdventurePrintList(listId, page, toggles, (u8)gTasks[taskId].tClauseBits, cursor);
+    AdventurePrintList(listId, page, toggles, (u8)gTasks[taskId].tClauseBits, randomizer, cursor);
     CopyWindowToVram(listId, COPYWIN_FULL);
 
     gTasks[taskId].func = Task_AdventureMenuInput;
@@ -952,23 +1122,24 @@ static void Task_AdventureMenuInput(u8 taskId)
     u8 titleId = (u8)((gTasks[taskId].tWindowId >> 8) & 0xFF);
     u8 page    = (u8)gTasks[taskId].tPage;
     u8 toggles = (u8)gTasks[taskId].tToggles;
+    u8 randomizer = (u8)gTasks[taskId].tRandomizer;
     u8 cursor  = (u8)gTasks[taskId].tCursor;
     u8 clauseBits = (u8)gTasks[taskId].tClauseBits;
 
     if (JOY_NEW(DPAD_DOWN))
     {
-        cursor = AdventureMoveCursor(page, cursor, +1, toggles);
+        cursor = AdventureMoveCursor(page, cursor, +1, toggles, randomizer);
         gTasks[taskId].tCursor = cursor;
-        AdventurePrintList(listId, page, toggles, clauseBits, cursor);
+        AdventurePrintList(listId, page, toggles, clauseBits, randomizer, cursor);
         PlaySE(SE_SELECT);
         return;
     }
 
     if (JOY_NEW(DPAD_UP))
     {
-        cursor = AdventureMoveCursor(page, cursor, -1, toggles);
+        cursor = AdventureMoveCursor(page, cursor, -1, toggles, randomizer);
         gTasks[taskId].tCursor = cursor;
-        AdventurePrintList(listId, page, toggles, clauseBits, cursor);
+        AdventurePrintList(listId, page, toggles, clauseBits, randomizer, cursor);
         PlaySE(SE_SELECT);
         return;
     }
@@ -1007,10 +1178,53 @@ static void Task_AdventureMenuInput(u8 taskId)
             }
             else // ROW_NEXT_PAGE
             {
+                gTasks[taskId].tPage   = ADVENTURE_PAGE_RANDOMIZER;
+                gTasks[taskId].tCursor = ROW_WILD_RANDOMIZER;
+                AdventurePrintTitle(titleId, ADVENTURE_PAGE_RANDOMIZER);
+                AdventurePrintList(listId, ADVENTURE_PAGE_RANDOMIZER, toggles, clauseBits, randomizer, ROW_WILD_RANDOMIZER);
+                PlaySE(SE_SELECT);
+                return;
+            }
+        }
+        else if (page == ADVENTURE_PAGE_RANDOMIZER)
+        {
+            if (cursor == ROW_WILD_RANDOMIZER)
+            {
+                u8 mode = AdventureRandomizerMode(randomizer);
+
+                if (JOY_NEW(DPAD_LEFT))
+                    mode = (mode + WILD_RANDOMIZER_WILD) % (WILD_RANDOMIZER_WILD + 1);
+                else
+                    mode = (mode + 1) % (WILD_RANDOMIZER_WILD + 1);
+
+                randomizer = (randomizer & ADVENTURE_RANDOMIZER_DEPENDENT_MASK) | mode;
+                // Switching the mode off clears every dependent row, just as
+                // switching Nuzlocke off clears the clauses.
+                if (mode == WILD_RANDOMIZER_OFF)
+                    randomizer = WILD_RANDOMIZER_OFF;
+            }
+            else if (cursor == ROW_RANDOM_PKMN)
+            {
+                randomizer ^= ADVENTURE_RANDOMIZER_AREA;
+            }
+            else if (cursor == ROW_RANDOM_STARTERS)
+            {
+                randomizer ^= ADVENTURE_RANDOMIZER_STARTERS;
+            }
+            else if (cursor == ROW_RANDOM_STATIC_GIFT)
+            {
+                randomizer ^= ADVENTURE_RANDOMIZER_STATIC_GIFT;
+            }
+            else if (cursor == ROW_RANDOM_LEGENDARY)
+            {
+                randomizer ^= ADVENTURE_RANDOMIZER_LEGENDARY;
+            }
+            else // ROW_RANDOM_NEXT_PAGE
+            {
                 gTasks[taskId].tPage   = ADVENTURE_PAGE_CHALLENGE;
                 gTasks[taskId].tCursor = ROW_NUZLOCKE;
                 AdventurePrintTitle(titleId, ADVENTURE_PAGE_CHALLENGE);
-                AdventurePrintList(listId, ADVENTURE_PAGE_CHALLENGE, toggles, clauseBits, ROW_NUZLOCKE);
+                AdventurePrintList(listId, ADVENTURE_PAGE_CHALLENGE, toggles, clauseBits, randomizer, ROW_NUZLOCKE);
                 PlaySE(SE_SELECT);
                 return;
             }
@@ -1035,12 +1249,14 @@ static void Task_AdventureMenuInput(u8 taskId)
         else // ROW_CONFIRM
         {
             gTasks[taskId].tToggles = toggles;
+            gTasks[taskId].tRandomizer = randomizer;
             gTasks[taskId].func = Task_AdventureFinish;
             return;
         }
 
         gTasks[taskId].tToggles = toggles;
-        AdventurePrintList(listId, page, toggles, clauseBits, cursor);
+        gTasks[taskId].tRandomizer = randomizer;
+        AdventurePrintList(listId, page, toggles, clauseBits, randomizer, cursor);
         PlaySE(SE_SELECT);
         return;
     }
@@ -1049,10 +1265,17 @@ static void Task_AdventureMenuInput(u8 taskId)
     {
         if (page == ADVENTURE_PAGE_CHALLENGE)
         {
+            gTasks[taskId].tPage   = ADVENTURE_PAGE_RANDOMIZER;
+            gTasks[taskId].tCursor = ROW_RANDOM_NEXT_PAGE;
+            AdventurePrintTitle(titleId, ADVENTURE_PAGE_RANDOMIZER);
+            AdventurePrintList(listId, ADVENTURE_PAGE_RANDOMIZER, toggles, clauseBits, randomizer, ROW_RANDOM_NEXT_PAGE);
+        }
+        else if (page == ADVENTURE_PAGE_RANDOMIZER)
+        {
             gTasks[taskId].tPage   = ADVENTURE_PAGE_MAIN;
-            gTasks[taskId].tCursor = ROW_GYM_ROSTERS;
+            gTasks[taskId].tCursor = ROW_NEXT_PAGE;
             AdventurePrintTitle(titleId, ADVENTURE_PAGE_MAIN);
-            AdventurePrintList(listId, ADVENTURE_PAGE_MAIN, toggles, clauseBits, ROW_GYM_ROSTERS);
+            AdventurePrintList(listId, ADVENTURE_PAGE_MAIN, toggles, clauseBits, randomizer, ROW_NEXT_PAGE);
         }
         return;
     }
@@ -1060,6 +1283,7 @@ static void Task_AdventureMenuInput(u8 taskId)
     if (JOY_NEW(START_BUTTON))
     {
         gTasks[taskId].tToggles = toggles;
+        gTasks[taskId].tRandomizer = randomizer;
         gTasks[taskId].func = Task_AdventureFinish;
         return;
     }
@@ -1116,6 +1340,11 @@ static void Task_AdventureFinish(u8 taskId)
 {
     u8 toggles    = (u8)gTasks[taskId].tToggles;
     u8 clauseBits = (toggles & ADVENTURE_TOGGLE_NUZLOCKE) ? (u8)gTasks[taskId].tClauseBits : 0;
+    u8 randomizer = (u8)gTasks[taskId].tRandomizer;
+    u8 randomizerMode = AdventureRandomizerMode(randomizer);
+
+    if (randomizerMode == WILD_RANDOMIZER_OFF)
+        randomizer = WILD_RANDOMIZER_OFF;
 
     // The Divergent Clause cannot do anything without divergent wilds.  Strip it
     // here as well so a save started with them off never holds it, whichever
@@ -1135,6 +1364,11 @@ static void Task_AdventureFinish(u8 taskId)
     gPendingTeraEnabled        = (toggles & ADVENTURE_TOGGLE_TERA) != 0;
     gPendingInfiniteTMs        = (toggles & ADVENTURE_TOGGLE_INFINITE_TMS) != 0;
     gPendingMinimalStory       = (toggles & ADVENTURE_TOGGLE_MINIMAL) != 0;
+    gPendingWildRandomizerMode = randomizerMode;
+    gPendingWildRandomizerArea = (randomizer & ADVENTURE_RANDOMIZER_AREA) != 0;
+    gPendingStarterRandomizer  = (randomizer & ADVENTURE_RANDOMIZER_STARTERS) != 0;
+    gPendingStaticGiftRandomizer = (randomizer & ADVENTURE_RANDOMIZER_STATIC_GIFT) != 0;
+    gPendingLegendaryRandomizer  = (randomizer & ADVENTURE_RANDOMIZER_LEGENDARY) != 0;
 
     // Continue to Birch's name-confirm dialog.
     gTasks[taskId].func = Task_NewGameBirchSpeech_ShowSoItsPlayerName;
